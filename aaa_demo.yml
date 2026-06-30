@@ -1,0 +1,52 @@
+- name: "Démo Ansible — Automatisation AAA réseau"
+  hosts: localhost
+  connection: local
+  gather_facts: true
+
+  vars:
+    tacacs_server: "10.0.0.10"
+    tacacs_key: "Cisco123"
+    output_dir: "/tmp/aaa_configs"
+    devices:
+      - SW-ACCESS-01
+      - SW-ACCESS-02
+      - SW-CORE-01
+      - RTR-WAN-01
+
+  tasks:
+    - name: "Présentation du nœud de contrôle"
+      ansible.builtin.debug:
+        msg:
+          - "Nœud de contrôle  : {{ ansible_hostname }}"
+          - "Système           : {{ ansible_system }} ({{ ansible_architecture }})"
+          - "Équipements à configurer : {{ devices | length }}"
+
+    - name: "Créer le dossier des configurations"
+      ansible.builtin.file:
+        path: "{{ output_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: "Générer la configuration AAA / TACACS+"
+      ansible.builtin.copy:
+        dest: "{{ output_dir }}/{{ item }}.cfg"
+        mode: "0644"
+        content: |
+          ! Configuration AAA générée par Ansible — {{ item }}
+          hostname {{ item }}
+          !
+          aaa new-model
+          !
+          tacacs server TAC-PRIMARY
+           address ipv4 {{ tacacs_server }}
+           key {{ tacacs_key }}
+          !
+          aaa authentication login default group tacacs+ local
+          aaa authorization commands 15 default group tacacs+ local
+          aaa accounting commands 15 default start-stop group tacacs+
+          !
+          line vty 0 4
+           transport input ssh
+          !
+          end
+      loop: "{{ devices }}"
